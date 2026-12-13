@@ -2,7 +2,6 @@
 
 namespace Shetabit\Sms\Tests\Unit\Drivers;
 
-use GuzzleHttp\Psr7\Uri;
 use Shetabit\Sms\Drivers\Farazsms;
 
 final class FarazsmsTest extends DriverTestCase
@@ -17,52 +16,94 @@ final class FarazsmsTest extends DriverTestCase
         return Farazsms::class;
     }
 
-    public function testItPostsTheMessageAsAFormToTheConfiguredUrl() : void
+    public function testItSendsAPlainMessageThroughTheSimpleEndpoint() : void
     {
-        $driver = $this->driver(['username' => 'the-user', 'password' => 'the-password', 'from' => '+983000']);
-        $this->fakeHttp($driver, [$this->jsonResponse(['status' => 'ok'])]);
+        $driver = $this->driver(['apiKey' => 'the-api-key', 'from' => '90008361']);
+        $this->fakeHttp($driver, [$this->jsonResponse(['status' => 'success'])]);
 
-        $this->send($driver, ['+989120000001']);
+        $this->send($driver, ['09120000001']);
 
         $this->assertSame('POST', $this->request()->getMethod());
-        $this->assertSame($this->settings()['url'], $this->requestUrl());
+        $this->assertSame('https://api.iranpayamak.com/ws/v1/sms/simple', $this->requestUrl());
+        $this->assertSame('the-api-key', $this->request()->getHeaderLine('Api-Key'));
+        $this->assertSame('application/json', $this->request()->getHeaderLine('Accept'));
         $this->assertSame(
             [
-                'uname' => 'the-user',
-                'pass' => 'the-password',
-                'from' => '+983000',
-                'message' => 'the message',
-                'to' => '["+989120000001"]',
-                'op' => 'send',
+                'text' => 'the message',
+                'recipients' => ['09120000001'],
+                'line_number' => '90008361',
+                'number_format' => 'english',
             ],
-            $this->requestForm()
+            $this->requestJson()
         );
     }
 
-    public function testItSendsItsRequestToAnAbsoluteUrl() : void
+    public function testItSendsAPatternWhenTheMessageUsesATemplate() : void
     {
-        // Guzzle turns a url without a scheme into a relative reference, which
-        // never reaches the gateway.
+        $driver = $this->driver(['apiKey' => 'the-api-key', 'from' => '90008361']);
+        $this->fakeHttp($driver, [$this->jsonResponse(['status' => 'success'])]);
+
+        $message = $this->message()->useTemplateIfSupports('the-pattern', ['name' => 'the name', 'code' => '12345']);
+
+        $this->send($driver, ['09120000001'], $message);
+
+        $this->assertSame('POST', $this->request()->getMethod());
+        $this->assertSame('https://api.iranpayamak.com/ws/v1/sms/pattern', $this->requestUrl());
+        $this->assertSame('the-api-key', $this->request()->getHeaderLine('Api-Key'));
+        $this->assertSame(
+            [
+                'code' => 'the-pattern',
+                'recipient' => '09120000001',
+                'attributes' => ['name' => 'the name', 'code' => '12345'],
+                'line_number' => '90008361',
+                'number_format' => 'english',
+            ],
+            $this->requestJson()
+        );
+    }
+
+    public function testItSendsTheCodeAndTheValuesOfThePatternAsStrings() : void
+    {
         $driver = $this->driver();
+        $this->fakeHttp($driver, [$this->jsonResponse([])]);
+
+        $this->send($driver, ['09120000001'], $this->message()->useTemplateIfSupports(7, ['code' => 12345]));
+
+        $this->assertSame('7', $this->requestJson()['code']);
+        $this->assertSame(['code' => '12345'], $this->requestJson()['attributes']);
+    }
+
+    public function testItDoesNotDoubleTheSlashOfAConfiguredUrl() : void
+    {
+        $driver = $this->driver(['url' => 'https://api.iranpayamak.com/']);
         $this->fakeHttp($driver, [$this->jsonResponse([])]);
 
         $this->send($driver);
 
-        $uri = new Uri($this->requestUrl());
+        $this->assertSame('https://api.iranpayamak.com/ws/v1/sms/simple', $this->requestUrl());
+    }
 
-        $this->assertNotSame('', $uri->getScheme());
-        $this->assertNotSame('', $uri->getHost());
+    public function testItSendsOneRequestPerRecipient() : void
+    {
+        $driver = $this->driver();
+        $this->fakeHttp($driver, [$this->jsonResponse([]), $this->jsonResponse([])]);
+
+        $this->send($driver, ['09120000001', '09120000002']);
+
+        $this->assertSame(2, $this->requestCount());
+        $this->assertSame(['09120000001'], $this->requestJson(0)['recipients']);
+        $this->assertSame(['09120000002'], $this->requestJson(1)['recipients']);
     }
 
     public function testItDecodesTheAnswerOfTheGateway() : void
     {
         $driver = $this->driver();
-        $this->fakeHttp($driver, [$this->jsonResponse(['status' => 'ok', 'id' => 12345])]);
+        $this->fakeHttp($driver, [$this->jsonResponse(['status' => 'success', 'data' => 12345])]);
 
         $answer = $this->send($driver);
 
         $this->assertIsObject($answer);
-        $this->assertSame('ok', $answer->status);
-        $this->assertSame(12345, $answer->id);
+        $this->assertSame('success', $answer->status);
+        $this->assertSame(12345, $answer->data);
     }
 }

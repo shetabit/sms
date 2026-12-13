@@ -71,6 +71,11 @@ Updates should follow the [Keep a CHANGELOG](http://keepachangelog.com/) princip
   api key alone, and sends a message that uses a template through its verify endpoint. The legacy api (`ws.sms.ir`)
   and its `secretKey` are gone: a configuration published from an earlier version has to drop the `secretKey`, point
   the `url` to `https://api.sms.ir` and carry an api key from the current panel of SMS.ir.
+- **Breaking:** the farazsms driver sends through the web service of Faraz SMS (`api.iranpayamak.com`), which signs in
+  with an api key, and sends a message that uses a template as a pattern of Faraz SMS. It used to post to an IPPanel
+  endpoint (`188.0.240.110/services.jspd`) that Faraz SMS is no longer part of. A configuration published from an
+  earlier version has to drop the `username` and the `password`, point the `url` to `https://api.iranpayamak.com` and
+  carry an api key from the panel of Faraz SMS. Recipients are written in the local format, `09120000000`.
 
 ### Fixed
 
