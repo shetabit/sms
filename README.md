@@ -191,6 +191,9 @@ template and the params are the values of its inputs, keyed by their names.
 params are the values of its variables, in the order the pattern lists them. The gateway takes the values comma
 separated, so a value with a comma in it is refused with an `InvalidMessageException`.
 
+- The `farazsms` driver sends such a message as a pattern of Faraz SMS: the identifier is the code of the pattern and the
+params are the values of its variables, keyed by their names.
+
 ### Notifications
 
 The package ships a notification channel. Let `via()` return it and build the message in a `toSms()` method:

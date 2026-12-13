@@ -77,10 +77,10 @@ return [
             'password' => 'Your Password',
             'from' => 'Your Default From Number',
         ],
+        // Recipients in the local format: 09120000000
         'farazsms' => [
-            'url' => 'http://188.0.240.110/services.jspd',
-            'username' => 'Your Username',
-            'password' => 'Your Password',
+            'url' => 'https://api.iranpayamak.com',
+            'apiKey' => 'Your Api Key',
             'from' => 'Your Default From Number',
         ],
         // Install: composer require smsgatewayme/client
